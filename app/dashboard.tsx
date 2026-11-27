@@ -30,6 +30,7 @@ import {
   defaultProfile,
   formatHour,
   normalizeAirData,
+  profileSchema,
   type AirData,
   type Profile,
 } from "@/lib/air";
@@ -101,14 +102,6 @@ async function loadAir(
   longitude: number,
   signal: AbortSignal,
 ): Promise<AirData> {
-  try {
-    const response = await fetch(`/api/air?lat=${latitude}&lon=${longitude}`, {
-      signal,
-    });
-    if (response.ok) return (await response.json()) as AirData;
-  } catch (error) {
-    if (signal.aborted) throw error;
-  }
   const url = new URL("https://air-quality-api.open-meteo.com/v1/air-quality");
   url.search = new URLSearchParams({
     latitude: String(latitude),
@@ -118,10 +111,18 @@ async function loadAir(
     forecast_days: "2",
     timezone: "Asia/Kolkata",
   }).toString();
-  const response = await fetch(url, { signal });
+  try {
+    const response = await fetch(url, { signal });
+    if (response.ok) return normalizeAirData(await response.json());
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  const response = await fetch(`/api/air?lat=${latitude}&lon=${longitude}`, {
+    signal,
+  });
   if (!response.ok)
     throw new Error("Live air data is unavailable. Try again shortly.");
-  return normalizeAirData(await response.json());
+  return (await response.json()) as AirData;
 }
 
 export default function Dashboard() {
@@ -143,7 +144,13 @@ export default function Dashboard() {
   useEffect(() => {
     try {
       const stored = localStorage.getItem("airwise-profile");
-      if (stored) setProfile({ ...defaultProfile, ...JSON.parse(stored) });
+      if (stored) {
+        const parsed = profileSchema.safeParse({
+          ...defaultProfile,
+          ...JSON.parse(stored),
+        });
+        if (parsed.success) setProfile(parsed.data);
+      }
     } catch {
       /* Local preferences are optional. */
     }

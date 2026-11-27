@@ -33,7 +33,7 @@ The production deployment stores GEMINI_API_KEY as a secret in Sites environment
 
 ## Data and safety notes
 
-Airwise displays modelled US AQI from Open-Meteo / CAMS, not a CPCB station reading or India AQI. The hourly forecast is approximate and may not reflect a particular street. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
+Airwise requests Open-Meteo air data directly in the browser, with a server fallback, to avoid shared server IP rate limits. It displays modelled US AQI from Open-Meteo / CAMS, not a CPCB station reading or India AQI. The hourly forecast is approximate and may not reflect a particular street. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
 
 The travel figure is a comparison against a petrol car: round-trip km divided by an assumed 15 km/L, multiplied by 2.35 kg tailpipe CO2 per litre. It excludes vehicle manufacturing and the emissions of alternative travel. The fuel factor follows the US EPA gasoline tailpipe emissions factor.
 

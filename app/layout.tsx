@@ -9,6 +9,17 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.svg",
   },
+  openGraph: {
+    title: "Airwise — A clearer plan for polluted days",
+    description:
+      "Live air outlook, personal routines, indoor advice and AI for urban families.",
+    images: [{ url: "/og.png", width: 1200, height: 630 }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Airwise — Urban Air Quality Assistant",
+    images: ["/og.png"],
+  },
 };
 
 export default function RootLayout({
