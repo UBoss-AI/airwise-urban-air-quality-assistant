@@ -47,7 +47,8 @@ export async function GET(request: NextRequest) {
         }),
       ),
     });
-  } catch {
+  } catch (error) {
+    console.error("Geocoding request failed", error);
     return NextResponse.json(
       { places: [], error: "Location search is unavailable." },
       { status: 502 },

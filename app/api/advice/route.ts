@@ -39,8 +39,14 @@ export async function POST(request: NextRequest) {
       { status: 429 },
     );
   if (requests.size > 1000)
-    for (const [key, value] of requests) if (value.resetAt <= now) requests.delete(key);
-  requests.set(visitor, bucket && bucket.resetAt > now ? { ...bucket, count: bucket.count + 1 } : { count: 1, resetAt: now + 10 * 60_000 });
+    for (const [key, value] of requests)
+      if (value.resetAt <= now) requests.delete(key);
+  requests.set(
+    visitor,
+    bucket && bucket.resetAt > now
+      ? { ...bucket, count: bucket.count + 1 }
+      : { count: 1, resetAt: now + 10 * 60_000 },
+  );
   const apiKey = (env as unknown as Record<string, string>).GEMINI_API_KEY;
   if (!apiKey)
     return NextResponse.json(
@@ -75,7 +81,8 @@ export async function POST(request: NextRequest) {
       .trim();
     if (!answer) throw new Error("Gemini returned no text");
     return NextResponse.json({ answer, model: "Gemini 3.6 Flash" });
-  } catch {
+  } catch (error) {
+    console.error("Gemini request failed", error);
     return NextResponse.json(
       {
         error:

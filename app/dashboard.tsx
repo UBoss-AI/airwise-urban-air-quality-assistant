@@ -515,7 +515,8 @@ export default function Dashboard() {
                   <h2>Swap one car trip</h2>
                   <p>
                     For your {plan?.impact.dailyKm ?? profile.oneWayKm * 2} km
-                    round trip, avoiding a petrol car could prevent approximately
+                    round trip, avoiding a petrol car could prevent
+                    approximately
                   </p>
                   <strong>{plan?.impact.label ?? "—"}</strong>
                   <span className="impact-unit">in tailpipe emissions</span>
@@ -676,8 +677,8 @@ export default function Dashboard() {
                   <p>
                     Spider plant, areca palm and snake plant are popular indoor
                     choices. They do not replace ventilation or particle
-                    filtration; choose them for enjoyment, not as a smog
-                    remedy. Check pet safety before bringing a plant home.
+                    filtration; choose them for enjoyment, not as a smog remedy.
+                    Check pet safety before bringing a plant home.
                   </p>
                 </div>
               </div>

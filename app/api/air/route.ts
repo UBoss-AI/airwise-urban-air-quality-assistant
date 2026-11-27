@@ -68,7 +68,8 @@ export async function GET(request: NextRequest) {
         "Cache-Control": "public, max-age=300, stale-while-revalidate=900",
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("Air provider request failed", error);
     return NextResponse.json(
       { error: "Live air data is unavailable. Try again shortly." },
       { status: 502 },
