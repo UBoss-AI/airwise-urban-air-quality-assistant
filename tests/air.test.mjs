@@ -6,6 +6,7 @@ import {
   buildPlan,
   commuteImpact,
   defaultProfile,
+  normalizeAirData,
 } from "../lib/air.ts";
 
 test("AQI guidance escalates for hazardous conditions", () => {
@@ -56,4 +57,12 @@ test("severe air triggers reduced outdoor effort", () => {
   );
   assert.match(plan.activity, /indoors/i);
   assert.equal(plan.sensitive, true);
+});
+
+test("air payload rejects missing live readings", () => {
+  assert.throws(() =>
+    normalizeAirData({
+      hourly: { time: ["2026-11-27T10:00"], us_aqi: [180], pm2_5: [70] },
+    }),
+  );
 });

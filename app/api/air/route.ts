@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import type { AirData } from "@/lib/air";
+import { normalizeAirData } from "@/lib/air";
 
 export const runtime = "edge";
 
@@ -34,42 +34,17 @@ export async function GET(request: NextRequest) {
       next: { revalidate: 900 },
     });
     if (!response.ok)
-      throw new Error(`Air provider returned ${response.status}`);
-    const data = (await response.json()) as {
-      current?: { us_aqi?: number; pm2_5?: number; time?: string };
-      hourly?: { time?: string[]; us_aqi?: number[]; pm2_5?: number[] };
-    };
-    const times = data.hourly?.time ?? [];
-    const aqiValues = data.hourly?.us_aqi ?? [];
-    const pm25Values = data.hourly?.pm2_5 ?? [];
-    const count = Math.min(times.length, aqiValues.length, pm25Values.length);
-    const hours = Array.from({ length: count }, (_, index) => ({
-      time: `${times[index]}+05:30`,
-      aqi: Number(aqiValues[index]),
-      pm25: Number(pm25Values[index]),
-    })).filter(
-      (hour) => Number.isFinite(hour.aqi) && Number.isFinite(hour.pm25),
-    );
-    const result: AirData = {
-      aqi: Number(data.current?.us_aqi),
-      pm25: Number(data.current?.pm2_5),
-      observedAt: `${data.current?.time}+05:30`,
-      hours,
-      source: "Open-Meteo / CAMS forecast model · US AQI",
-    };
-    if (
-      !Number.isFinite(result.aqi) ||
-      !Number.isFinite(result.pm25) ||
-      !hours.length
-    )
-      throw new Error("Air provider returned incomplete data");
+      throw new Error(
+        `Air provider returned ${response.status}: ${(await response.text()).slice(0, 180)}`,
+      );
+    const result = normalizeAirData(await response.json());
     return NextResponse.json(result, {
       headers: {
         "Cache-Control": "public, max-age=300, stale-while-revalidate=900",
       },
     });
   } catch (error) {
-    console.error("Air provider request failed", error);
+    console.error("Air provider request failed: " + String(error));
     return NextResponse.json(
       { error: "Live air data is unavailable. Try again shortly." },
       { status: 502 },

@@ -29,6 +29,7 @@ import {
   buildPlan,
   defaultProfile,
   formatHour,
+  normalizeAirData,
   type AirData,
   type Profile,
 } from "@/lib/air";
@@ -95,6 +96,34 @@ const nav: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: "ask", label: "Ask Airwise", icon: MessageCircle },
 ];
 
+async function loadAir(
+  latitude: number,
+  longitude: number,
+  signal: AbortSignal,
+): Promise<AirData> {
+  try {
+    const response = await fetch(`/api/air?lat=${latitude}&lon=${longitude}`, {
+      signal,
+    });
+    if (response.ok) return (await response.json()) as AirData;
+  } catch (error) {
+    if (signal.aborted) throw error;
+  }
+  const url = new URL("https://air-quality-api.open-meteo.com/v1/air-quality");
+  url.search = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    current: "us_aqi,pm2_5",
+    hourly: "us_aqi,pm2_5",
+    forecast_days: "2",
+    timezone: "Asia/Kolkata",
+  }).toString();
+  const response = await fetch(url, { signal });
+  if (!response.ok)
+    throw new Error("Live air data is unavailable. Try again shortly.");
+  return normalizeAirData(await response.json());
+}
+
 export default function Dashboard() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [air, setAir] = useState<AirData | null>(null);
@@ -128,14 +157,7 @@ export default function Dashboard() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    fetch("/api/air?lat=" + latitude + "&lon=" + longitude, {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const data = (await response.json()) as AirData & { error?: string };
-        if (!response.ok) throw new Error(data.error);
-        return data;
-      })
+    loadAir(latitude, longitude, controller.signal)
       .then((data) => setAir(data))
       .catch((cause) => {
         if (cause.name !== "AbortError") {
