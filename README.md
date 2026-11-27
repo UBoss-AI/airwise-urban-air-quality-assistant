@@ -1,0 +1,51 @@
+# Airwise — Urban Air Quality Assistant
+
+Airwise helps families plan a lower-exposure day during urban smog. It combines a live modelled air outlook with household and commute preferences, gives practical travel and indoor-air steps, explains a transparent petrol-car emissions scenario, and answers questions through Gemini.
+
+## What works
+
+- City search or device location; six useful Indian city shortcuts
+- Live US AQI, PM2.5 and hourly outlook from Open-Meteo / CAMS
+- Household, commute distance and time-window preferences saved locally
+- Deterministic daily plan with a lower-PM2.5 departure option within the user's chosen window
+- Indoor source-control, filtration, ventilation and DIY cleaner guidance
+- Direct tailpipe CO2 scenario with visible assumptions
+- Server-side Gemini chat using the current location, air outlook and preferences
+- Responsive desktop and mobile layouts with loading and error states
+
+## Run locally
+
+Requires Node.js 22.13 or later.
+
+1. Run npm install.
+2. Run npm run dev.
+3. Open the local URL shown by the development server.
+4. To test AI locally, provide GEMINI_API_KEY as a server environment variable. Never put it in client code or commit it to the repository.
+
+The production deployment stores GEMINI_API_KEY as a secret in Sites environment variables.
+
+## Checks
+
+- npm run build
+- npx tsc --noEmit
+- npm run lint
+- npm test
+
+## Data and safety notes
+
+Airwise displays modelled US AQI from Open-Meteo / CAMS, not a CPCB station reading or India AQI. The hourly forecast is approximate and may not reflect a particular street. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
+
+The travel figure is a comparison against a petrol car: round-trip km divided by an assumed 15 km/L, multiplied by 2.35 kg tailpipe CO2 per litre. It excludes vehicle manufacturing and the emissions of alternative travel. The fuel factor follows the US EPA gasoline tailpipe emissions factor.
+
+## Sources
+
+- Open-Meteo air quality: https://open-meteo.com/en/docs/air-quality-api
+- Open-Meteo geocoding: https://open-meteo.com/en/docs/geocoding-api
+- WHO personal interventions: https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication
+- US EPA indoor air: https://www.epa.gov/indoor-air-quality-iaq/improving-indoor-air-quality
+- US EPA DIY air cleaners: https://www.epa.gov/air-research/research-diy-air-cleaners-reduce-wildfire-smoke-indoors
+- US EPA gasoline emissions factor: https://www.epa.gov/greenvehicles/greenhouse-gas-emissions-typical-passenger-vehicle
+
+## Technology
+
+Next.js-compatible Vinext on Cloudflare Workers, React, TypeScript, CSS, Open-Meteo API, Gemini API. No account or database is required for users; preferences remain in their browser.

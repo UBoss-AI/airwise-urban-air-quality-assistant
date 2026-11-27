@@ -1,0 +1,160 @@
+import { z } from "zod";
+
+export const profileSchema = z.object({
+  city: z.string().min(2).max(80),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  household: z.enum(["adults", "children", "older-adults", "mixed"]),
+  commute: z.enum(["car", "two-wheeler", "transit", "walk", "home"]),
+  oneWayKm: z.number().min(0).max(150),
+  departStart: z.number().int().min(0).max(23),
+  departEnd: z.number().int().min(0).max(23),
+  activity: z.enum(["none", "walk", "run", "cycle"]),
+});
+
+export type Profile = z.infer<typeof profileSchema>;
+export type AirHour = { time: string; aqi: number; pm25: number };
+export type AirData = {
+  aqi: number;
+  pm25: number;
+  observedAt: string;
+  hours: AirHour[];
+  source: string;
+};
+
+export const defaultProfile: Profile = {
+  city: "Delhi",
+  latitude: 28.6139,
+  longitude: 77.209,
+  household: "mixed",
+  commute: "car",
+  oneWayKm: 8,
+  departStart: 8,
+  departEnd: 10,
+  activity: "walk",
+};
+
+export function aqiLevel(aqi: number) {
+  if (aqi <= 50)
+    return {
+      label: "Good",
+      tone: "good",
+      note: "Air pollution is relatively low.",
+    };
+  if (aqi <= 100)
+    return {
+      label: "Moderate",
+      tone: "moderate",
+      note: "Sensitive people may need to reduce prolonged outdoor effort.",
+    };
+  if (aqi <= 150)
+    return {
+      label: "Unhealthy for sensitive groups",
+      tone: "poor",
+      note: "Children and older adults should reduce prolonged outdoor effort.",
+    };
+  if (aqi <= 200)
+    return {
+      label: "Unhealthy",
+      tone: "poor",
+      note: "Reduce outdoor exertion and limit exposure.",
+    };
+  if (aqi <= 300)
+    return {
+      label: "Very unhealthy",
+      tone: "severe",
+      note: "Avoid prolonged outdoor exertion.",
+    };
+  return {
+    label: "Hazardous",
+    tone: "severe",
+    note: "Stay indoors where possible and reduce exposure.",
+  };
+}
+
+export function aqiPosition(aqi: number) {
+  if (aqi <= 50) return aqi * 0.4;
+  if (aqi <= 100) return 20 + (aqi - 50) * 0.4;
+  if (aqi <= 150) return 40 + (aqi - 100) * 0.4;
+  if (aqi <= 200) return 60 + (aqi - 150) * 0.4;
+  if (aqi <= 300) return 80 + (aqi - 200) * 0.15;
+  return Math.min(98, 95 + (aqi - 300) * 0.015);
+}
+
+export function formatHour(iso: string) {
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    hour12: true,
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
+
+export function commuteImpact(profile: Profile) {
+  const dailyKm = profile.oneWayKm * 2;
+  const fuelLitres = dailyKm / 15;
+  const carKg = fuelLitres * 2.35;
+  return {
+    dailyKm,
+    carKg,
+    weeklyKg: carKg * 5,
+    label: `${carKg.toFixed(1)} kg CO₂/day`,
+  };
+}
+
+export function bestDeparture(hours: AirHour[], profile: Profile) {
+  const now = Date.now();
+  const available = hours.filter((item) => {
+    const date = new Date(item.time);
+    const hour = Number(
+      new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        hourCycle: "h23",
+        timeZone: "Asia/Kolkata",
+      }).format(date),
+    );
+    const inWindow =
+      profile.departStart <= profile.departEnd
+        ? hour >= profile.departStart && hour <= profile.departEnd
+        : hour >= profile.departStart || hour <= profile.departEnd;
+    return (
+      date.getTime() >= now &&
+      date.getTime() <= now + 24 * 60 * 60 * 1000 &&
+      inWindow
+    );
+  });
+  return available.sort((a, b) => a.pm25 - b.pm25)[0] ?? null;
+}
+
+export function buildPlan(air: AirData, profile: Profile) {
+  const high = air.aqi > 150;
+  const severe = air.aqi > 200;
+  const sensitive = profile.household !== "adults";
+  const departure = bestDeparture(air.hours, profile);
+  const impact = commuteImpact(profile);
+  const travel =
+    profile.commute === "home"
+      ? "Keep remote work or errands together today to avoid an extra trip."
+      : severe
+        ? "If you can, combine essential trips and use a well-fitted N95/FFP2 mask outdoors. Avoid strenuous walking beside traffic."
+        : "Use metro or bus where practical, and choose a route away from heavy traffic.";
+  const activity = high
+    ? `Move your ${profile.activity === "none" ? "exercise" : profile.activity} indoors or shorten it. Avoid intense outdoor exercise while pollution is elevated.`
+    : "Choose a lower-traffic route for outdoor activity; check conditions again before leaving.";
+  const indoor = severe
+    ? "Close windows during polluted periods, stop indoor smoke sources, and run a correctly sized HEPA purifier if available."
+    : "Reduce indoor smoke sources first. Ventilate briefly when outdoor conditions improve and it is safe to do so.";
+  return {
+    travel,
+    activity,
+    indoor,
+    departure,
+    sensitive,
+    severe,
+    impact,
+    headline: severe
+      ? "Keep exposure low today"
+      : high
+        ? "Make the cleaner hours count"
+        : "Plan around your local conditions",
+  };
+}
