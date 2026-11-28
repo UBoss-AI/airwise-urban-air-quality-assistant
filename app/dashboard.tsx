@@ -588,11 +588,15 @@ export default function Dashboard() {
                     <Leaf size={22} />
                   </div>
                   <span className="eyebrow">YOUR CHOICE, YOUR IMPACT</span>
-                  <h2>Swap one car trip</h2>
+                  <h2>
+                    {profile.commute === "home"
+                      ? "A commute-free day"
+                      : "Swap one car trip"}
+                  </h2>
                   <p>
-                    For your {plan?.impact.dailyKm ?? profile.oneWayKm * 2} km
-                    round trip, avoiding a petrol car could prevent
-                    approximately
+                    {profile.commute === "home"
+                      ? "No commute is selected, so we do not claim savings against a trip you have not planned. Estimated commute tailpipe emissions:"
+                      : `For your ${plan?.impact.dailyKm ?? profile.oneWayKm * 2} km round trip, avoiding a petrol car could prevent approximately`}
                   </p>
                   <strong>{plan?.impact.label ?? "—"}</strong>
                   <span className="impact-unit">in tailpipe emissions</span>

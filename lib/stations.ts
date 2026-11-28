@@ -46,7 +46,13 @@ export function nearestFreshReading(
         record.pollutant === "PM2.5" &&
         typeof record.avg === "number" &&
         Number.isFinite(record.avg) &&
-        record.avg >= 0,
+        record.avg >= 0 &&
+        Number.isFinite(record.latitude) &&
+        Number.isFinite(record.longitude) &&
+        record.latitude >= -90 &&
+        record.latitude <= 90 &&
+        record.longitude >= -180 &&
+        record.longitude <= 180,
     )
     .map((record) => ({
       station: record.station,

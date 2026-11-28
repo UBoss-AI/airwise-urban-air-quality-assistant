@@ -124,7 +124,7 @@ export function formatHour(iso: string) {
 }
 
 export function commuteImpact(profile: Profile) {
-  const dailyKm = profile.oneWayKm * 2;
+  const dailyKm = profile.commute === "home" ? 0 : profile.oneWayKm * 2;
   const fuelLitres = dailyKm / 15;
   const carKg = fuelLitres * 2.35;
   return {

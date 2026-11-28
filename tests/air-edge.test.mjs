@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  aqiLevel,
+  bestDeparture,
+  buildPlan,
+  commuteImpact,
+  defaultProfile,
+  normalizeAirData,
+  profileSchema,
+} from "../lib/air.ts";
+
+const air = (aqi = 80) => ({
+  aqi,
+  pm25: 30,
+  observedAt: new Date().toISOString(),
+  hours: [],
+  source: "test",
+});
+
+test("AQI category boundaries remain distinct", () => {
+  assert.equal(aqiLevel(50).label, "Good");
+  assert.equal(aqiLevel(51).label, "Moderate");
+  assert.equal(aqiLevel(150).label, "Unhealthy for sensitive groups");
+  assert.equal(aqiLevel(151).label, "Unhealthy");
+  assert.equal(aqiLevel(301).label, "Hazardous");
+});
+
+test("profile rejects impossible coordinates and travel windows", () => {
+  assert.equal(
+    profileSchema.safeParse({ ...defaultProfile, latitude: 91 }).success,
+    false,
+  );
+  assert.equal(
+    profileSchema.safeParse({ ...defaultProfile, departEnd: 24 }).success,
+    false,
+  );
+  assert.equal(
+    profileSchema.safeParse({ ...defaultProfile, commute: "flight" }).success,
+    false,
+  );
+});
+
+test("valid model payload preserves forecast units and India timestamps", () => {
+  const result = normalizeAirData({
+    current: { us_aqi: 180, pm2_5: 79, time: "2026-11-28T09:00" },
+    hourly: { time: ["2026-11-28T09:00"], us_aqi: [180], pm2_5: [79] },
+  });
+  assert.equal(result.aqi, 180);
+  assert.equal(result.pm25, 79);
+  assert.equal(result.hours[0].time, "2026-11-28T09:00+05:30");
+});
+
+test("incomplete model payload cannot appear as clean air", () => {
+  assert.throws(() =>
+    normalizeAirData({
+      current: {
+        us_aqi: undefined,
+        pm2_5: undefined,
+        time: "2026-11-28T09:00",
+      },
+      hourly: { time: ["2026-11-28T09:00"], us_aqi: [80], pm2_5: [30] },
+    }),
+  );
+});
+
+test("nearby measured PM2.5 overrides a mild forecast for conservative advice", () => {
+  const station = {
+    station: "Monitor",
+    city: "Delhi",
+    pm25: 210,
+    updatedAt: new Date().toISOString(),
+    distanceKm: 2,
+  };
+  const plan = buildPlan(air(80), defaultProfile, station);
+  assert.equal(plan.severe, true);
+  assert.match(plan.activity, /indoors/i);
+  assert.match(plan.indoor, /HEPA/i);
+});
+
+test("remote work does not claim savings against a nonexistent commute", () => {
+  const impact = commuteImpact({
+    ...defaultProfile,
+    commute: "home",
+    oneWayKm: 20,
+  });
+  assert.equal(impact.dailyKm, 0);
+  assert.equal(impact.carKg, 0);
+});
+
+test("departure ignores past hours and returns no invented option", () => {
+  const hour = {
+    time: new Date(Date.now() - 3600000).toISOString(),
+    aqi: 80,
+    pm25: 20,
+  };
+  assert.equal(bestDeparture([hour], defaultProfile), null);
+});
