@@ -83,7 +83,7 @@ Browser (React)                              Cloudflare Worker (edge)
 
 ## Generative AI
 
-Google **Gemini 3.5 Flash Lite** powers Ask Airwise through `POST /api/advice`. Each prompt contains the fixed safety rules and a JSON context built only from validated fields. The question is sanitised and quoted as data, so text typed by a visitor cannot add prompt lines. Precise coordinates and the travel window are not sent to the model. Different questions, households or readings produce different answers.
+Google **Gemini 3.5 Flash Lite** powers Ask Airwise through `POST /api/advice`. Each prompt contains the fixed safety rules and a JSON context built only from validated fields. The question is sanitised and quoted as data, so text typed by a visitor cannot add prompt lines. Timestamps are given to the model in India Standard Time and answers are returned as plain text. Precise coordinates and the travel window are not sent to the model. Different questions, households or readings produce different answers.
 
 ## Security
 
@@ -112,11 +112,11 @@ npm test               # tests only
 npm run test:coverage  # tests with a coverage report and thresholds
 ```
 
-134 Vitest tests cover:
+139 Vitest tests cover:
 
 - **Rules and data** — AQI bands, thresholds, departure selection (including windows past midnight), commute arithmetic, payload validation, station freshness and distance.
 - **API handlers** — validation, body size, cross-site rejection, rate limiting, missing key, upstream failures, malformed provider data and the success path for all three endpoints.
-- **Prompt safety** — injection attempts, omitted coordinates, input limits.
+- **Prompt safety and formatting** — injection attempts, omitted coordinates, input limits, India-time timestamps and Markdown-free answers.
 - **UI (Testing Library + jsdom)** — the full dashboard flow with a mocked network: readings, outage and retry, preference changes, saved profiles, chat success and failure, location change, plus dialog focus management and chart text alternatives.
 
 Coverage thresholds (90% lines, functions and statements; 80% branches) are enforced, and GitHub Actions runs the same checks on every push.

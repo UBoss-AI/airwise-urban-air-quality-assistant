@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import {
   adviceRequestSchema,
   buildAdvicePrompt,
+  extractAdviceText,
+  formatIst,
   sanitizePromptText,
+  stripMarkdown,
 } from "../lib/advice.ts";
 import { MAX_QUESTION_LENGTH } from "../lib/constants.ts";
 import { defaultProfile } from "../lib/profile.ts";
@@ -73,5 +76,66 @@ describe("prompt hardening", () => {
         air: { ...air, aqi: -5 },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("answer formatting", () => {
+  const station = {
+    station: "Talkatora Garden, Delhi - DPCC",
+    city: "Delhi",
+    pm25: 234,
+    updatedAt: "2026-11-28T05:30:00Z",
+    distanceKm: 1.7432,
+  };
+
+  test("timestamps reach the model in India time, not UTC", () => {
+    expect(formatIst("2026-11-28T05:30:00Z")).toBe("28 Nov, 11:00 am IST");
+    const prompt = buildAdvicePrompt(
+      adviceRequestSchema.parse({
+        question: "Can my child play outside?",
+        profile: defaultProfile,
+        air,
+        station,
+      }),
+    );
+    expect(prompt).toContain('"updatedAt":"28 Nov, 11:00 am IST"');
+    expect(prompt).toContain('"time":"28 Nov, 9:00 am IST"');
+    expect(prompt).toContain('"pm25UgM3":234');
+    expect(prompt).toContain('"distanceKm":1.7');
+    expect(prompt).not.toContain("05:30:00Z");
+    expect(prompt).toContain("never UTC");
+    expect(prompt).toContain("no Markdown");
+  });
+
+  test("an unparseable timestamp is passed through without inventing a time", () => {
+    expect(formatIst("unknown\ntime")).toBe("unknown time");
+  });
+
+  test("Markdown markers are removed from model answers", () => {
+    expect(
+      stripMarkdown(
+        "## Plan\n1. **Keep children indoors:** postpone the walk.\n- Run a *HEPA* purifier\n* Use `N95` masks",
+      ),
+    ).toBe(
+      "Plan\n1. Keep children indoors: postpone the walk.\n• Run a HEPA purifier\n• Use N95 masks",
+    );
+  });
+
+  test("plain text, units and arithmetic are left untouched", () => {
+    const plain =
+      "PM2.5 is 234 µg/m³. 16 km ÷ 15 km/L × 2.35 = 2.5 kg CO2 (5 * 2 trips).";
+    expect(stripMarkdown(plain)).toBe(plain);
+  });
+
+  test("answers extracted from Gemini are returned without Markdown", () => {
+    expect(
+      extractAdviceText({
+        candidates: [
+          {
+            content: { parts: [{ text: "**Stay indoors** until 5 pm IST." }] },
+          },
+        ],
+      }),
+    ).toBe("Stay indoors until 5 pm IST.");
   });
 });

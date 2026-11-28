@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ASSUMED_KM_PER_LITRE,
+  INDIA_TIME_ZONE,
   MAX_QUESTION_LENGTH,
   MAX_STATION_DISTANCE_KM,
   MIN_QUESTION_LENGTH,
@@ -52,9 +53,44 @@ export function sanitizePromptText(value: string): string {
     .trim();
 }
 
+const istFormatter = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: INDIA_TIME_ZONE,
+});
+
+/**
+ * Formats a timestamp as India time for the model, e.g. "28 Nov, 11:00 am IST".
+ * An unparseable value is passed through sanitised rather than guessed.
+ */
+export function formatIst(timestamp: string): string {
+  const time = Date.parse(timestamp);
+  return Number.isFinite(time)
+    ? `${istFormatter.format(time)} IST`
+    : sanitizePromptText(timestamp);
+}
+
+/**
+ * Removes Markdown emphasis, headings and bullet markers so an answer is
+ * always shown as clean plain text, even if the model ignores the format rule.
+ */
+export function stripMarkdown(text: string): string {
+  return text
+    .replace(/(\*\*|__)(.+?)\1/g, "$2")
+    .replace(/(^|[\s(])[*_](\S(?:.*?\S)?)[*_](?=[\s).,;:!?]|$)/g, "$1$2")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^(\s*)[*+-]\s+/gm, "$1• ")
+    .replace(/`([^`]+)`/g, "$1");
+}
+
 const SYSTEM_RULES = [
   "You are Airwise, an urban air pollution assistant for Indian families.",
   "Answer in 80-130 plain-English words using the supplied context and 1-3 practical actions.",
+  "Write plain text only: no Markdown, asterisks, headings or emphasis markers. Number actions as 1., 2., 3.",
+  "State times in India Standard Time (IST), never UTC.",
   "The nearby CPCB station PM2.5 is a measured concentration in µg/m³, not an AQI. Its timestamp and distance matter.",
   "The US AQI and model PM2.5 are forecasts and may differ substantially from station measurements.",
   "Prioritize a recent station reading for current exposure advice. Never call it official CPCB AQI or claim the air is safe.",
@@ -82,13 +118,15 @@ export function buildAdvicePrompt({
     oneWayKm: profile.oneWayKm,
     activity: profile.activity,
     modelForecast: air
-      ? { usAqi: air.aqi, pm25UgM3: air.pm25, time: air.observedAt }
+      ? { usAqi: air.aqi, pm25UgM3: air.pm25, time: formatIst(air.observedAt) }
       : null,
     nearbyCpcbStation: station
       ? {
-          ...station,
           station: sanitizePromptText(station.station),
           city: sanitizePromptText(station.city),
+          pm25UgM3: station.pm25,
+          updatedAt: formatIst(station.updatedAt),
+          distanceKm: Number(station.distanceKm.toFixed(1)),
         }
       : null,
   };
@@ -122,5 +160,5 @@ export function extractAdviceText(data: unknown): string | null {
     .filter(Boolean)
     .join(" ")
     .trim();
-  return text || null;
+  return text ? stripMarkdown(text) : null;
 }
