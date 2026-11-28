@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { StationReading } from "./stations";
 
 export const profileSchema = z.object({
   city: z.string().min(2).max(80),
@@ -158,9 +159,13 @@ export function bestDeparture(hours: AirHour[], profile: Profile) {
   return available.sort((a, b) => a.pm25 - b.pm25)[0] ?? null;
 }
 
-export function buildPlan(air: AirData, profile: Profile) {
-  const high = air.aqi > 150;
-  const severe = air.aqi > 200;
+export function buildPlan(
+  air: AirData,
+  profile: Profile,
+  station: StationReading | null = null,
+) {
+  const high = air.aqi > 150 || (station?.pm25 ?? 0) >= 60;
+  const severe = air.aqi > 200 || (station?.pm25 ?? 0) >= 120;
   const sensitive = profile.household !== "adults";
   const departure = bestDeparture(air.hours, profile);
   const impact = commuteImpact(profile);

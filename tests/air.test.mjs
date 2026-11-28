@@ -8,10 +8,40 @@ import {
   defaultProfile,
   normalizeAirData,
 } from "../lib/air.ts";
+import { nearestFreshReading } from "../lib/stations.ts";
 
 test("AQI guidance escalates for hazardous conditions", () => {
   assert.equal(aqiLevel(75).label, "Moderate");
   assert.equal(aqiLevel(350).label, "Hazardous");
+});
+
+test("nearby CPCB reading prefers the closest recent PM2.5 station", () => {
+  const now = Date.now();
+  const row = (station, latitude, avg, ageHours = 1) => ({
+    station,
+    city: "Delhi",
+    pollutant: "PM2.5",
+    avg,
+    latitude,
+    longitude: 77.209,
+    updated_at: new Date(now - ageHours * 3600000).toISOString(),
+  });
+  const result = nearestFreshReading(
+    [
+      row("far", 28.7, 220),
+      row("stale", 28.614, 500, 7),
+      row("nearest", 28.615, 190),
+    ],
+    28.6139,
+    77.209,
+    now,
+  );
+  assert.equal(result?.station, "nearest");
+  assert.equal(result?.pm25, 190);
+  assert.equal(
+    nearestFreshReading([row("stale", 28.614, 500, 7)], 28.6139, 77.209, now),
+    null,
+  );
 });
 
 test("commute calculation uses declared petrol assumptions", () => {

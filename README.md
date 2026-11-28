@@ -5,7 +5,8 @@ Airwise helps families plan a lower-exposure day during urban smog. It combines 
 ## What works
 
 - City search or device location; six useful Indian city shortcuts
-- Live US AQI, PM2.5 and hourly outlook from Open-Meteo / CAMS
+- Nearest recent CPCB station PM2.5 measurement with station name, distance and update time, sourced via data.gov.in / Snapdata
+- Separately labelled modelled US AQI and hourly PM2.5 forecast from Open-Meteo / CAMS
 - Household, commute distance and time-window preferences saved locally
 - Deterministic daily plan with a lower-PM2.5 departure option within the user's chosen window
 - Indoor source-control, filtration, ventilation and DIY cleaner guidance
@@ -33,13 +34,15 @@ The production deployment stores GEMINI_API_KEY as a secret in Sites environment
 
 ## Data and safety notes
 
-Airwise requests Open-Meteo air data directly in the browser, with a server fallback, to avoid shared server IP rate limits. It displays modelled US AQI from Open-Meteo / CAMS, not a CPCB station reading or India AQI. The hourly forecast is approximate and may not reflect a particular street. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
+Airwise shows the closest CPCB PM2.5 station within 30 km if its reading is no more than six hours old. The CPCB data is mirrored through Snapdata and refreshed about every three hours. This is a measured pollutant concentration in µg/m³, not an official India AQI. If no recent nearby station is available, the app says so and shows the model forecast. Airwise requests Open-Meteo air data directly in the browser, with a server fallback, to avoid shared server IP rate limits. Its US AQI and hourly PM2.5 are modelled forecasts and can differ substantially from station measurements or street-level conditions. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
 
 The travel figure is a comparison against a petrol car: round-trip km divided by an assumed 15 km/L, multiplied by 2.35 kg tailpipe CO2 per litre. It excludes vehicle manufacturing and the emissions of alternative travel. The fuel factor follows the US EPA gasoline tailpipe emissions factor.
 
 ## Sources
 
 - Open-Meteo air quality: https://open-meteo.com/en/docs/air-quality-api
+- CPCB station data mirror and methodology: https://snapdata.dev/docs/datasets/aqi/
+- CPCB data.gov.in dataset: https://data.gov.in/resource/real-time-air-quality-index-various-locations
 - Open-Meteo geocoding: https://open-meteo.com/en/docs/geocoding-api
 - WHO personal interventions: https://www.who.int/news-room/questions-and-answers/item/air-pollution-personal-interventions-and-risk-communication
 - US EPA indoor air: https://www.epa.gov/indoor-air-quality-iaq/improving-indoor-air-quality

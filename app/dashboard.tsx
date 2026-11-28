@@ -34,6 +34,7 @@ import {
   type AirData,
   type Profile,
 } from "@/lib/air";
+import { loadNearbyStation, type StationReading } from "@/lib/stations";
 
 type Tab = "today" | "plan" | "home" | "ask";
 type Place = {
@@ -128,6 +129,8 @@ async function loadAir(
 export default function Dashboard() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [air, setAir] = useState<AirData | null>(null);
+  const [station, setStation] = useState<StationReading | null>(null);
+  const [stationLoading, setStationLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("today");
@@ -179,6 +182,23 @@ export default function Dashboard() {
   }, [latitude, longitude]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setStation(null);
+    setStationLoading(true);
+    loadNearbyStation(latitude, longitude, controller.signal)
+      .then((reading) => {
+        if (!controller.signal.aborted) setStation(reading);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStation(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setStationLoading(false);
+      });
+    return () => controller.abort();
+  }, [latitude, longitude]);
+
+  useEffect(() => {
     if (!locationQuery.trim()) {
       setPlaces(cities);
       return;
@@ -199,8 +219,8 @@ export default function Dashboard() {
   }, [locationQuery]);
 
   const plan = useMemo(
-    () => (air ? buildPlan(air, profile) : null),
-    [air, profile],
+    () => (air ? buildPlan(air, profile, station) : null),
+    [air, profile, station],
   );
   const level = air ? aqiLevel(air.aqi) : null;
   const forecast =
@@ -254,6 +274,7 @@ export default function Dashboard() {
           question: clean,
           profile,
           air: { aqi: air.aqi, pm25: air.pm25, observedAt: air.observedAt },
+          station,
         }),
       });
       const data = (await response.json()) as {
@@ -391,11 +412,35 @@ export default function Dashboard() {
                 <section className="aqi-card">
                   <div className="section-top">
                     <span className="section-kicker">
-                      <span className="live-dot" /> LIVE AIR OUTLOOK
+                      <span className="live-dot" />{" "}
+                      {station ? "NEARBY STATION" : "MODEL FORECAST"}
                     </span>
                     <Cloud size={22} />
                   </div>
-                  {loading ? (
+                  {station ? (
+                    <>
+                      <div className="station-reading">
+                        <strong>{Math.round(station.pm25)}</strong>
+                        <div>
+                          <span>µg/m³</span>
+                          <b>Measured PM₂.₅</b>
+                        </div>
+                      </div>
+                      <p className="station-name">{station.station}</p>
+                      <p className="aqi-note">
+                        {station.distanceKm.toFixed(1)} km from your selected
+                        location · Updated {formatHour(station.updatedAt)} IST
+                      </p>
+                      <div className="card-footer">
+                        <span>CPCB station data</span>
+                        <span>
+                          {air
+                            ? `Model forecast: ${Math.round(air.aqi)} US AQI`
+                            : "Forecast unavailable"}
+                        </span>
+                      </div>
+                    </>
+                  ) : loading || stationLoading ? (
                     <div className="loading-block">
                       Checking air conditions…
                     </div>
@@ -404,7 +449,7 @@ export default function Dashboard() {
                       <div className="aqi-reading">
                         <strong>{Math.round(air.aqi)}</strong>
                         <div>
-                          <span>US AQI</span>
+                          <span>US AQI · forecast</span>
                           <b>{level.label}</b>
                         </div>
                       </div>
@@ -417,7 +462,9 @@ export default function Dashboard() {
                         <span>Unhealthy</span>
                         <span>Hazardous</span>
                       </div>
-                      <p className="aqi-note">{level.note}</p>
+                      <p className="aqi-note">
+                        {level.note} No recent station reading within 30 km.
+                      </p>
                       <div className="card-footer">
                         <span>
                           PM₂.₅ <b>{Math.round(air.pm25)} µg/m³</b>
@@ -568,9 +615,17 @@ export default function Dashboard() {
                 <div>
                   <span className="eyebrow">CURRENT CONDITIONS</span>
                   <strong>
-                    {air ? Math.round(air.aqi) + " US AQI" : "Checking…"}
+                    {station
+                      ? `${Math.round(station.pm25)} µg/m³ PM₂.₅`
+                      : air
+                        ? Math.round(air.aqi) + " US AQI forecast"
+                        : "Checking…"}
                   </strong>
-                  <span>{level?.label ?? "Live outlook"}</span>
+                  <span>
+                    {station
+                      ? `${station.station} · ${station.distanceKm.toFixed(1)} km away`
+                      : (level?.label ?? "Live outlook")}
+                  </span>
                 </div>
                 <div>
                   <span className="eyebrow">YOUR TRAVEL WINDOW</span>
@@ -829,13 +884,21 @@ export default function Dashboard() {
           <span>
             Air data:{" "}
             <a
+              href="https://snapdata.dev/docs/datasets/aqi/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CPCB via data.gov.in / Snapdata
+            </a>{" "}
+            · station PM₂.₅ ·{" "}
+            <a
               href="https://open-meteo.com/en/docs/air-quality-api"
               target="_blank"
               rel="noreferrer"
             >
               Open-Meteo / CAMS
             </a>{" "}
-            · Modelled US AQI, not CPCB AQI
+            · modelled US AQI forecast
           </span>
         </footer>
       </div>

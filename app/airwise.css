@@ -322,6 +322,38 @@ a {
   font-size: 14px;
   color: #c27648;
 }
+.station-reading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 27px 0 18px;
+}
+.station-reading strong {
+  font:
+    800 78px/0.9 "Manrope",
+    sans-serif;
+  letter-spacing: -5px;
+  color: #b44d3c;
+}
+.station-reading div {
+  display: grid;
+  gap: 4px;
+}
+.station-reading span {
+  font-size: 11px;
+  color: #89978d;
+  font-weight: 800;
+}
+.station-reading b {
+  font-size: 14px;
+  color: #a94739;
+}
+.station-name {
+  margin: 0;
+  font-weight: 800;
+  color: #284a3d;
+  font-size: 15px;
+}
 .aqi-track {
   height: 8px;
   background: linear-gradient(
