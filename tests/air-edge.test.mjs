@@ -64,6 +64,28 @@ test("incomplete model payload cannot appear as clean air", () => {
   );
 });
 
+test("null provider readings cannot silently become zero", () => {
+  assert.throws(() =>
+    normalizeAirData({
+      current: { us_aqi: null, pm2_5: null, time: "2026-11-28T09:00" },
+      hourly: { time: ["2026-11-28T09:00"], us_aqi: [null], pm2_5: [null] },
+    }),
+  );
+});
+
+test("null forecast hours are dropped instead of shown as clean", () => {
+  const result = normalizeAirData({
+    current: { us_aqi: 180, pm2_5: 79, time: "2026-11-28T09:00" },
+    hourly: {
+      time: ["2026-11-28T09:00", "2026-11-28T10:00"],
+      us_aqi: [180, null],
+      pm2_5: [79, null],
+    },
+  });
+  assert.equal(result.hours.length, 1);
+  assert.equal(result.hours[0].pm25, 79);
+});
+
 test("nearby measured PM2.5 overrides a mild forecast for conservative advice", () => {
   const station = {
     station: "Monitor",
@@ -76,6 +98,19 @@ test("nearby measured PM2.5 overrides a mild forecast for conservative advice", 
   assert.equal(plan.severe, true);
   assert.match(plan.activity, /indoors/i);
   assert.match(plan.indoor, /HEPA/i);
+});
+
+test("nearby station still drives a plan when the model forecast fails", () => {
+  const station = {
+    station: "Monitor",
+    city: "Delhi",
+    pm25: 210,
+    updatedAt: new Date().toISOString(),
+    distanceKm: 2,
+  };
+  const plan = buildPlan(null, defaultProfile, station);
+  assert.equal(plan.severe, true);
+  assert.equal(plan.departure, null);
 });
 
 test("remote work does not claim savings against a nonexistent commute", () => {

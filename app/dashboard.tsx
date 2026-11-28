@@ -29,12 +29,13 @@ import {
   buildPlan,
   defaultProfile,
   formatHour,
-  normalizeAirData,
   profileSchema,
   type AirData,
   type Profile,
 } from "@/lib/air";
 import { loadNearbyStation, type StationReading } from "@/lib/stations";
+import { loadAir } from "@/lib/air-client";
+import { ActionCard, IndoorCard, PageTitle, PlanRow } from "./airwise-ui";
 
 type Tab = "today" | "plan" | "home" | "ask";
 type Place = {
@@ -98,40 +99,13 @@ const nav: { id: Tab; label: string; icon: typeof Home }[] = [
   { id: "ask", label: "Ask Airwise", icon: MessageCircle },
 ];
 
-async function loadAir(
-  latitude: number,
-  longitude: number,
-  signal: AbortSignal,
-): Promise<AirData> {
-  const url = new URL("https://air-quality-api.open-meteo.com/v1/air-quality");
-  url.search = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-    current: "us_aqi,pm2_5",
-    hourly: "us_aqi,pm2_5",
-    forecast_days: "2",
-    timezone: "Asia/Kolkata",
-  }).toString();
-  try {
-    const response = await fetch(url, { signal });
-    if (response.ok) return normalizeAirData(await response.json());
-  } catch (error) {
-    if (signal.aborted) throw error;
-  }
-  const response = await fetch(`/api/air?lat=${latitude}&lon=${longitude}`, {
-    signal,
-  });
-  if (!response.ok)
-    throw new Error("Live air data is unavailable. Try again shortly.");
-  return (await response.json()) as AirData;
-}
-
 export default function Dashboard() {
   const [profile, setProfile] = useState<Profile>(defaultProfile);
   const [air, setAir] = useState<AirData | null>(null);
   const [station, setStation] = useState<StationReading | null>(null);
   const [stationLoading, setStationLoading] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("today");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -145,6 +119,22 @@ export default function Dashboard() {
   const longitude = profile.longitude;
 
   useEffect(() => {
+    const timer = window.setInterval(
+      () => setRefreshKey((value) => value + 1),
+      15 * 60_000,
+    );
+    const onVisibility = () => {
+      if (document.visibilityState === "visible")
+        setRefreshKey((value) => value + 1);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       const stored = localStorage.getItem("airwise-profile");
       if (stored) {
@@ -152,7 +142,11 @@ export default function Dashboard() {
           ...defaultProfile,
           ...JSON.parse(stored),
         });
-        if (parsed.success) setProfile(parsed.data);
+        if (parsed.success) {
+          setAir(null);
+          setStation(null);
+          setProfile(parsed.data);
+        }
       }
     } catch {
       /* Local preferences are optional. */
@@ -168,22 +162,25 @@ export default function Dashboard() {
     setLoading(true);
     setError("");
     loadAir(latitude, longitude, controller.signal)
-      .then((data) => setAir(data))
+      .then((data) => {
+        if (!controller.signal.aborted) setAir(data);
+      })
       .catch((cause) => {
-        if (cause.name !== "AbortError") {
+        if (!controller.signal.aborted && cause.name !== "AbortError") {
           setAir(null);
-          setError(cause.message || "Air data is unavailable.");
+          setError(
+            "Forecast is unavailable right now. Nearby station data may still be available.",
+          );
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [latitude, longitude]);
+  }, [latitude, longitude, refreshKey]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setStation(null);
     setStationLoading(true);
     loadNearbyStation(latitude, longitude, controller.signal)
       .then((reading) => {
@@ -196,7 +193,7 @@ export default function Dashboard() {
         if (!controller.signal.aborted) setStationLoading(false);
       });
     return () => controller.abort();
-  }, [latitude, longitude]);
+  }, [latitude, longitude, refreshKey]);
 
   useEffect(() => {
     if (!locationQuery.trim()) {
@@ -219,7 +216,7 @@ export default function Dashboard() {
   }, [locationQuery]);
 
   const plan = useMemo(
-    () => (air ? buildPlan(air, profile, station) : null),
+    () => (air || station ? buildPlan(air, profile, station) : null),
     [air, profile, station],
   );
   const level = air ? aqiLevel(air.aqi) : null;
@@ -233,6 +230,8 @@ export default function Dashboard() {
     setProfile((current) => ({ ...current, [key]: value }));
   }
   function choosePlace(place: Place) {
+    setAir(null);
+    setStation(null);
     setProfile((current) => ({
       ...current,
       city: place.name,
@@ -246,6 +245,8 @@ export default function Dashboard() {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        setAir(null);
+        setStation(null);
         setProfile((current) => ({
           ...current,
           city: "My location",
@@ -261,7 +262,7 @@ export default function Dashboard() {
   }
   async function ask(text = question) {
     const clean = text.trim();
-    if (!air || clean.length < 3 || sending) return;
+    if ((!air && !station) || clean.length < 3 || sending) return;
     setTab("ask");
     setQuestion("");
     setSending(true);
@@ -273,7 +274,9 @@ export default function Dashboard() {
         body: JSON.stringify({
           question: clean,
           profile,
-          air: { aqi: air.aqi, pm25: air.pm25, observedAt: air.observedAt },
+          air: air
+            ? { aqi: air.aqi, pm25: air.pm25, observedAt: air.observedAt }
+            : null,
           station,
         }),
       });
@@ -869,7 +872,11 @@ export default function Dashboard() {
                   />
                   <button
                     aria-label="Send question"
-                    disabled={!air || sending || question.trim().length < 3}
+                    disabled={
+                      (!air && !station) ||
+                      sending ||
+                      question.trim().length < 3
+                    }
                   >
                     <Send size={18} />
                   </button>
@@ -1104,101 +1111,6 @@ export default function Dashboard() {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function PageTitle({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="page-heading">
-      <div>
-        <span className="eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
-    </div>
-  );
-}
-function ActionCard({
-  number,
-  icon: Icon,
-  title,
-  body,
-  tag,
-  onClick,
-}: {
-  number: string;
-  icon: typeof Home;
-  title: string;
-  body: string;
-  tag: string;
-  onClick: () => void;
-}) {
-  return (
-    <button className="action-card" onClick={onClick}>
-      <div className="action-card-top">
-        <span>
-          {number} / {tag}
-        </span>
-        <Icon size={20} />
-      </div>
-      <h3>{title}</h3>
-      <p>{body}</p>
-      <span className="card-arrow">
-        <ArrowRight size={17} />
-      </span>
-    </button>
-  );
-}
-function PlanRow({
-  icon: Icon,
-  number,
-  title,
-  body,
-  detail,
-}: {
-  icon: typeof Home;
-  number: string;
-  title: string;
-  body: string;
-  detail: string;
-}) {
-  return (
-    <div className="plan-row">
-      <div className="plan-row-icon">
-        <Icon size={21} />
-      </div>
-      <div>
-        <span className="eyebrow">STEP {number}</span>
-        <h3>{title}</h3>
-        <p>{body}</p>
-        <small>{detail}</small>
-      </div>
-    </div>
-  );
-}
-function IndoorCard({
-  number,
-  title,
-  body,
-}: {
-  number: string;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="indoor-card">
-      <span>{number}</span>
-      <h3>{title}</h3>
-      <p>{body}</p>
     </div>
   );
 }

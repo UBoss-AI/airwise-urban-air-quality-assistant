@@ -79,9 +79,10 @@ export async function loadNearbyStation(
   signal: AbortSignal,
 ): Promise<StationReading | null> {
   try {
+    const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(8000)]);
     const indexResponse = await fetch(
       "https://snapdata.dev/api/v1/aqi/in/index.json",
-      { signal },
+      { signal: requestSignal },
     );
     if (!indexResponse.ok) return null;
     const index = (await indexResponse.json()) as { cities?: City[] };
@@ -107,7 +108,7 @@ export async function loadNearbyStation(
       nearby.map(async (city) => {
         const response = await fetch(
           `https://snapdata.dev/api/v1/aqi/in/city/${encodeURIComponent(city.slug)}.json`,
-          { signal },
+          { signal: requestSignal },
         );
         if (!response.ok) return [] as RecordRow[];
         const payload = (await response.json()) as { records?: RecordRow[] };
