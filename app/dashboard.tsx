@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -115,6 +115,7 @@ export default function Dashboard() {
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const adviceContext = useRef(0);
   const latitude = profile.latitude;
   const longitude = profile.longitude;
 
@@ -143,6 +144,8 @@ export default function Dashboard() {
           ...JSON.parse(stored),
         });
         if (parsed.success) {
+          adviceContext.current++;
+          setMessages([]);
           setAir(null);
           setStation(null);
           setProfile(parsed.data);
@@ -207,7 +210,9 @@ export default function Dashboard() {
       })
         .then((response) => response.json())
         .then((data) => setPlaces((data as { places?: Place[] }).places ?? []))
-        .catch(() => setPlaces([]));
+        .catch(() => {
+          if (!controller.signal.aborted) setPlaces([]);
+        });
     }, 280);
     return () => {
       controller.abort();
@@ -230,6 +235,9 @@ export default function Dashboard() {
     setProfile((current) => ({ ...current, [key]: value }));
   }
   function choosePlace(place: Place) {
+    adviceContext.current++;
+    setMessages([]);
+    setSending(false);
     setAir(null);
     setStation(null);
     setProfile((current) => ({
@@ -245,6 +253,9 @@ export default function Dashboard() {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        adviceContext.current++;
+        setMessages([]);
+        setSending(false);
         setAir(null);
         setStation(null);
         setProfile((current) => ({
@@ -266,6 +277,7 @@ export default function Dashboard() {
     setTab("ask");
     setQuestion("");
     setSending(true);
+    const context = adviceContext.current;
     setMessages((current) => [...current, { role: "user", content: clean }]);
     try {
       const response = await fetch("/api/advice", {
@@ -284,6 +296,7 @@ export default function Dashboard() {
         answer?: string;
         error?: string;
       };
+      if (context !== adviceContext.current) return;
       if (!response.ok) throw new Error(data.error);
       setMessages((current) => [
         ...current,
@@ -293,6 +306,7 @@ export default function Dashboard() {
         },
       ]);
     } catch (cause) {
+      if (context !== adviceContext.current) return;
       setMessages((current) => [
         ...current,
         {
@@ -304,7 +318,7 @@ export default function Dashboard() {
         },
       ]);
     } finally {
-      setSending(false);
+      if (context === adviceContext.current) setSending(false);
     }
   }
 

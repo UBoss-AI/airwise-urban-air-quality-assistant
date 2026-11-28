@@ -38,7 +38,7 @@ The automated suite covers provider payload validation, station freshness and se
 
 Airwise shows the closest CPCB PM2.5 station within 30 km if its reading is no more than six hours old. The CPCB data is mirrored through Snapdata and refreshed about every three hours. This is a measured pollutant concentration in µg/m³, not an official India AQI. If no recent nearby station is available, the app says so and shows the model forecast. Airwise requests Open-Meteo air data directly in the browser, with a server fallback, to avoid shared server IP rate limits. Its US AQI and hourly PM2.5 are modelled forecasts and can differ substantially from station measurements or street-level conditions. Advice is general and is not medical care. Houseplants are listed as decor, not as a replacement for source control, ventilation, or filtration.
 
-Missing or null provider values are rejected rather than shown as zero. The app does not reuse another location's data after a location change. The displayed station time allows users to judge the age of each reading.
+Missing or null provider values are rejected rather than shown as zero. The fallback endpoint rejects missing or invalid coordinates and has a bounded timeout. The app does not reuse another location's readings or AI answer after a location change. The displayed station time allows users to judge the age of each reading.
 
 The travel figure is a comparison against a petrol car: round-trip km divided by an assumed 15 km/L, multiplied by 2.35 kg tailpipe CO2 per litre. It excludes vehicle manufacturing and the emissions of alternative travel. The fuel factor follows the US EPA gasoline tailpipe emissions factor.
 

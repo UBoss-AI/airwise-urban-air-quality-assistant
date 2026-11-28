@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
-import { normalizeAirData } from "@/lib/air";
+import { coordinateQuerySchema, normalizeAirData } from "@/lib/air";
 
 export const runtime = "edge";
 
-const coordinates = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lon: z.coerce.number().min(-180).max(180),
-});
-
 export async function GET(request: NextRequest) {
-  const parsed = coordinates.safeParse({
+  const parsed = coordinateQuerySchema.safeParse({
     lat: request.nextUrl.searchParams.get("lat"),
     lon: request.nextUrl.searchParams.get("lon"),
   });

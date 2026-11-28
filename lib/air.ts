@@ -13,6 +13,19 @@ export const profileSchema = z.object({
   activity: z.enum(["none", "walk", "run", "cycle"]),
 });
 
+export const coordinateQuerySchema = z.object({
+  lat: z
+    .string()
+    .trim()
+    .min(1)
+    .pipe(z.coerce.number().finite().min(-90).max(90)),
+  lon: z
+    .string()
+    .trim()
+    .min(1)
+    .pipe(z.coerce.number().finite().min(-180).max(180)),
+});
+
 export type Profile = z.infer<typeof profileSchema>;
 export type AirHour = { time: string; aqi: number; pm25: number };
 export type AirData = {

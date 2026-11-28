@@ -23,7 +23,7 @@ export async function loadAir(
     if (signal.aborted) throw error;
   }
   const response = await fetch(`/api/air?lat=${latitude}&lon=${longitude}`, {
-    signal,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
   });
   if (!response.ok)
     throw new Error("Air forecast is unavailable. Try again shortly.");

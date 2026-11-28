@@ -5,6 +5,7 @@ import {
   bestDeparture,
   buildPlan,
   commuteImpact,
+  coordinateQuerySchema,
   defaultProfile,
   normalizeAirData,
   profileSchema,
@@ -16,6 +17,25 @@ const air = (aqi = 80) => ({
   observedAt: new Date().toISOString(),
   hours: [],
   source: "test",
+});
+
+test("fallback API coordinates reject absent and invalid values", () => {
+  assert.equal(
+    coordinateQuerySchema.safeParse({ lat: null, lon: null }).success,
+    false,
+  );
+  assert.equal(
+    coordinateQuerySchema.safeParse({ lat: "", lon: "77.209" }).success,
+    false,
+  );
+  assert.equal(
+    coordinateQuerySchema.safeParse({ lat: "Infinity", lon: "77.209" }).success,
+    false,
+  );
+  assert.equal(
+    coordinateQuerySchema.safeParse({ lat: "28.6139", lon: "77.209" }).success,
+    true,
+  );
 });
 
 test("AQI category boundaries remain distinct", () => {
